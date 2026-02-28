@@ -14,16 +14,25 @@
     </header>
     <main>
       <div id="error-container" class="hidden"></div>
-      <section id="selection-section">
-        <h2>Selection</h2>
-        <pre id="raw-selection"></pre>
-      </section>
-      <section id="analysis-section">
-        <!-- Future AST analysis metadata will go here -->
-      </section>
-      <section id="metadata-section" class="hidden">
-        <h2>Token Metadata</h2>
-        <div class="metadata-grid">
+      
+      <details id="selection-details" open>
+        <summary><h2>Selection</h2></summary>
+        <section id="selection-section">
+          <pre id="raw-selection"></pre>
+        </section>
+      </details>
+
+      <details id="analysis-details" open>
+        <summary><h2>Analysis Summary</h2></summary>
+        <section id="analysis-section">
+          <!-- Future AST analysis metadata will go here -->
+        </section>
+      </details>
+
+      <details id="metadata-details">
+        <summary><h2>Token Metadata</h2></summary>
+        <section id="metadata-section" class="hidden">
+          <div class="metadata-grid">
           <div class="metadata-item">
             <span class="metadata-label">Type:</span>
             <span id="meta-type" class="metadata-value"></span>

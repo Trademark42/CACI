@@ -6,6 +6,7 @@ const errorContainer = document.getElementById("error-container");
 const clearBtn = document.getElementById("clear-btn");
 const analysisSection = document.getElementById("analysis-section");
 const metadataSection = document.getElementById("metadata-section");
+const metadataDetails = document.getElementById("metadata-details");
 
 // Metadata elements
 const metaType = document.getElementById("meta-type");
@@ -214,6 +215,7 @@ function displayTokenMetadata(idData) {
     }
 
     metadataSection.classList.remove("hidden");
+    metadataDetails.open = true; // Auto-expand on click
   } catch (err) {
     console.error("Error in displayTokenMetadata:", err);
     clearMetadata();
@@ -233,6 +235,7 @@ function clearMetadata() {
   metaScopeClass.textContent = "";
   metaScopeDepth.textContent = "";
   metadataSection.classList.add("hidden");
+  metadataDetails.open = false;
 }
 
 /**
@@ -245,10 +248,7 @@ function displayAnalysis(payload) {
 
     if (!payload.identifiers || payload.identifiers.length === 0) return;
 
-    const header = document.createElement("h2");
-    header.textContent = "Identifiers Summary";
-    analysisSection.appendChild(header);
-
+    // No need to create a header here as it's in the <summary> now
     const list = document.createElement("ul");
     list.id = "identifier-list";
 

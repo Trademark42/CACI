@@ -188,6 +188,19 @@ function analyzeCode(code) {
   }
 }
 
+// Handle keyboard shortcut commands
+chrome.commands.onCommand.addListener((command) => {
+  if (command === "open-inspector") {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (tabs[0]) {
+        chrome.sidePanel.open({ tabId: tabs[0].id }).catch(err => {
+          console.error("Error opening side panel via command:", err);
+        });
+      }
+    });
+  }
+});
+
 /**
  * Utility to send a message to the side panel.
  * @param {string} type - Message type (from the contract).
