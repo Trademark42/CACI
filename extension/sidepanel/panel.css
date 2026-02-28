@@ -104,6 +104,56 @@ h2 {
   word-break: break-all;
 }
 
+.token-identifier {
+  color: #2980b9;
+  cursor: pointer;
+  border-bottom: 1px dashed transparent;
+  transition: all 0.2s;
+}
+
+.token-identifier:hover {
+  background-color: rgba(41, 128, 185, 0.1);
+  border-bottom-color: #2980b9;
+}
+
+.token-identifier.active {
+  background-color: #ffeb3b;
+  color: #000;
+  border-bottom-color: transparent;
+  padding: 2px 0;
+  border-radius: 2px;
+}
+
+#metadata-section {
+  background-color: #eef2f7;
+  border: 1px solid #d1d9e6;
+  padding: 1rem;
+  border-radius: 4px;
+  margin-top: 1rem;
+}
+
+.metadata-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.metadata-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.metadata-label {
+  font-weight: bold;
+  color: #555;
+}
+
+.metadata-value {
+  color: #222;
+  font-family: monospace;
+}
+
 #identifier-list {
   list-style-type: none;
   padding: 0;

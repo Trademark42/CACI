@@ -58,7 +58,9 @@ function analyzeCode(code) {
         identifiers.push({
           name: path.node.name,
           type: "Identifier",
-          loc: path.node.loc
+          loc: path.node.loc,
+          start: path.node.start,
+          end: path.node.end
         });
       }
     });

@@ -5,6 +5,15 @@ const statusMessage = document.getElementById("status-message");
 const errorContainer = document.getElementById("error-container");
 const clearBtn = document.getElementById("clear-btn");
 const analysisSection = document.getElementById("analysis-section");
+const metadataSection = document.getElementById("metadata-section");
+
+// Metadata elements
+const metaType = document.getElementById("meta-type");
+const metaName = document.getElementById("meta-name");
+const metaPosition = document.getElementById("meta-position");
+
+let currentCode = "";
+let currentIdentifiers = [];
 
 /**
  * Handle incoming messages from the extension background script.
@@ -35,10 +44,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
  * @param {string} code - The selected code string.
  */
 function handleParseSelection(code) {
+  currentCode = code;
   clearErrors();
   clearAnalysis();
+  clearMetadata();
   displayRawSelection(code);
-  statusMessage.textContent = "Selection captured.";
+  statusMessage.textContent = "Selection captured. Parsing...";
 }
 
 /**
@@ -46,7 +57,9 @@ function handleParseSelection(code) {
  * @param {object} payload - The AST analysis result.
  */
 function handleParseSuccess(payload) {
+  currentIdentifiers = payload.identifiers;
   statusMessage.textContent = `Analysis complete. Found ${payload.summary.nodeCount} identifiers.`;
+  renderTokenizedCode(currentCode, currentIdentifiers);
   displayAnalysis(payload);
 }
 
@@ -58,6 +71,7 @@ function handleParseError(message) {
   showError(message);
   selectionElement.textContent = "";
   clearAnalysis();
+  clearMetadata();
   statusMessage.textContent = "Error occurred.";
 }
 
@@ -67,8 +81,11 @@ function handleParseError(message) {
 function clearState() {
   clearErrors();
   clearAnalysis();
+  clearMetadata();
   selectionElement.textContent = "";
   statusMessage.textContent = "Select code and right-click to inspect.";
+  currentCode = "";
+  currentIdentifiers = [];
 }
 
 /**
@@ -80,6 +97,95 @@ function displayRawSelection(code) {
 }
 
 /**
+ * Renders the code as a series of text nodes and interactive spans for identifiers.
+ * @param {string} code - The raw code string.
+ * @param {Array} identifiers - Array of identifier metadata with start/end offsets.
+ */
+function renderTokenizedCode(code, identifiers) {
+  // Clear the pre element
+  while (selectionElement.firstChild) {
+    selectionElement.removeChild(selectionElement.firstChild);
+  }
+
+  if (!code) return;
+
+  // Sort identifiers by start offset to process them sequentially
+  const sortedIds = [...identifiers].sort((a, b) => a.start - b.start);
+
+  let lastIndex = 0;
+
+  sortedIds.forEach((id, index) => {
+    // If there's non-identifier text before this identifier, add it as a text node
+    if (id.start > lastIndex) {
+      const text = code.substring(lastIndex, id.start);
+      selectionElement.appendChild(document.createTextNode(text));
+    }
+
+    // Create the interactive span for the identifier
+    const span = document.createElement("span");
+    span.className = "token-identifier";
+    span.textContent = code.substring(id.start, id.end);
+    span.dataset.idIndex = index;
+    
+    span.addEventListener("click", (e) => {
+      e.stopPropagation();
+      handleTokenClick(span, id);
+    });
+
+    selectionElement.appendChild(span);
+    lastIndex = id.end;
+  });
+
+  // Add any remaining text after the last identifier
+  if (lastIndex < code.length) {
+    const remainingText = code.substring(lastIndex);
+    selectionElement.appendChild(document.createTextNode(remainingText));
+  }
+}
+
+/**
+ * Handle clicking on a token.
+ * @param {HTMLElement} span - The clicked span element.
+ * @param {object} idData - The metadata for this identifier.
+ */
+function handleTokenClick(span, idData) {
+  // Clear previous active highlight
+  const activeTokens = selectionElement.querySelectorAll(".token-identifier.active");
+  activeTokens.forEach(token => token.classList.remove("active"));
+
+  // Highlight the current token
+  span.classList.add("active");
+
+  // Display metadata
+  displayTokenMetadata(idData);
+}
+
+/**
+ * Populate the metadata section with token details.
+ * @param {object} idData - Metadata for the identifier.
+ */
+function displayTokenMetadata(idData) {
+  metaType.textContent = idData.type;
+  metaName.textContent = idData.name;
+  
+  const line = idData.loc.start.line;
+  const column = idData.loc.start.column;
+  metaPosition.textContent = `Line ${line}, Column ${column}`;
+
+  metadataSection.classList.remove("hidden");
+}
+
+/**
+ * Clear the metadata display.
+ */
+function clearMetadata() {
+  metaType.textContent = "";
+  metaName.textContent = "";
+  metaPosition.textContent = "";
+  metadataSection.classList.add("hidden");
+}
+
+/**
  * Display the analysis results in the side panel.
  * @param {object} payload - The AST analysis result.
  */
@@ -87,13 +193,13 @@ function displayAnalysis(payload) {
   clearAnalysis();
 
   const header = document.createElement("h2");
-  header.textContent = "Identifiers Found";
+  header.textContent = "Identifiers Summary";
   analysisSection.appendChild(header);
 
   const list = document.createElement("ul");
   list.id = "identifier-list";
 
-  // Use a Set to only show unique names for now
+  // Unique names for summary
   const uniqueNames = [...new Set(payload.identifiers.map(id => id.name))];
 
   uniqueNames.forEach(name => {
@@ -113,3 +219,32 @@ function clearAnalysis() {
     analysisSection.removeChild(analysisSection.firstChild);
   }
 }
+
+/**
+ * Show error message in the error container.
+ * @param {string} message - The error message.
+ */
+function showError(message) {
+  errorContainer.textContent = message;
+  errorContainer.classList.remove("hidden");
+}
+
+/**
+ * Clear all error messages and hide the container.
+ */
+function clearErrors() {
+  errorContainer.textContent = "";
+  errorContainer.classList.add("hidden");
+}
+
+// Event listener for the "Clear" button
+clearBtn.addEventListener("click", () => {
+  clearState();
+});
+
+// Clear metadata when clicking elsewhere in the raw-selection area
+selectionElement.addEventListener("click", () => {
+  const activeTokens = selectionElement.querySelectorAll(".token-identifier.active");
+  activeTokens.forEach(token => token.classList.remove("active"));
+  clearMetadata();
+});
