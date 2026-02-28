@@ -62,10 +62,16 @@ function handleParseSelection(code) {
  * @param {object} payload - The AST analysis result.
  */
 function handleParseSuccess(payload) {
-  currentIdentifiers = payload.identifiers;
-  statusMessage.textContent = `Analysis complete. Found ${payload.summary.nodeCount} identifiers.`;
-  renderTokenizedCode(currentCode, currentIdentifiers);
-  displayAnalysis(payload);
+  try {
+    currentIdentifiers = payload.identifiers;
+    statusMessage.textContent = `Analysis complete. Found ${payload.summary.nodeCount} identifiers.`;
+    renderTokenizedCode(currentCode, currentIdentifiers);
+    displayAnalysis(payload);
+  } catch (err) {
+    console.error("Error handling PARSE_SUCCESS:", err);
+    statusMessage.textContent = "Error rendering analysis.";
+    showError("An error occurred while displaying the analysis results.");
+  }
 }
 
 /**
@@ -73,10 +79,8 @@ function handleParseSuccess(payload) {
  * @param {string} message - The error message.
  */
 function handleParseError(message) {
+  clearState(); // Strict cleanup
   showError(message);
-  selectionElement.textContent = "";
-  clearAnalysis();
-  clearMetadata();
   statusMessage.textContent = "Error occurred.";
 }
 
@@ -84,13 +88,13 @@ function handleParseError(message) {
  * Clear the UI state.
  */
 function clearState() {
+  currentCode = "";
+  currentIdentifiers = [];
   clearErrors();
   clearAnalysis();
   clearMetadata();
   selectionElement.textContent = "";
   statusMessage.textContent = "Select code and right-click to inspect.";
-  currentCode = "";
-  currentIdentifiers = [];
 }
 
 /**
@@ -98,7 +102,11 @@ function clearState() {
  * @param {string} code - The selected code string.
  */
 function displayRawSelection(code) {
-  selectionElement.textContent = code || "";
+  try {
+    selectionElement.textContent = code || "";
+  } catch (err) {
+    console.error("Error displaying raw selection:", err);
+  }
 }
 
 /**
@@ -107,44 +115,54 @@ function displayRawSelection(code) {
  * @param {Array} identifiers - Array of identifier metadata with start/end offsets.
  */
 function renderTokenizedCode(code, identifiers) {
-  // Clear the pre element
-  while (selectionElement.firstChild) {
-    selectionElement.removeChild(selectionElement.firstChild);
-  }
-
-  if (!code) return;
-
-  // Sort identifiers by start offset to process them sequentially
-  const sortedIds = [...identifiers].sort((a, b) => a.start - b.start);
-
-  let lastIndex = 0;
-
-  sortedIds.forEach((id, index) => {
-    // If there's non-identifier text before this identifier, add it as a text node
-    if (id.start > lastIndex) {
-      const text = code.substring(lastIndex, id.start);
-      selectionElement.appendChild(document.createTextNode(text));
+  try {
+    // Clear the pre element
+    while (selectionElement.firstChild) {
+      selectionElement.removeChild(selectionElement.firstChild);
     }
 
-    // Create the interactive span for the identifier
-    const span = document.createElement("span");
-    span.className = "token-identifier";
-    span.textContent = code.substring(id.start, id.end);
-    span.dataset.idIndex = index;
-    
-    span.addEventListener("click", (e) => {
-      e.stopPropagation();
-      handleTokenClick(span, id);
+    if (!code) return;
+
+    // Sort identifiers by start offset to process them sequentially
+    const sortedIds = [...identifiers].sort((a, b) => a.start - b.start);
+
+    let lastIndex = 0;
+
+    sortedIds.forEach((id, index) => {
+      // Basic bounds check to prevent overlaps or out of bounds
+      if (id.start < lastIndex) return;
+      if (id.end > code.length) return;
+
+      // If there's non-identifier text before this identifier, add it as a text node
+      if (id.start > lastIndex) {
+        const text = code.substring(lastIndex, id.start);
+        selectionElement.appendChild(document.createTextNode(text));
+      }
+
+      // Create the interactive span for the identifier
+      const span = document.createElement("span");
+      span.className = "token-identifier";
+      span.textContent = code.substring(id.start, id.end);
+      span.dataset.idIndex = index;
+      
+      span.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handleTokenClick(span, id);
+      });
+
+      selectionElement.appendChild(span);
+      lastIndex = id.end;
     });
 
-    selectionElement.appendChild(span);
-    lastIndex = id.end;
-  });
-
-  // Add any remaining text after the last identifier
-  if (lastIndex < code.length) {
-    const remainingText = code.substring(lastIndex);
-    selectionElement.appendChild(document.createTextNode(remainingText));
+    // Add any remaining text after the last identifier
+    if (lastIndex < code.length) {
+      const remainingText = code.substring(lastIndex);
+      selectionElement.appendChild(document.createTextNode(remainingText));
+    }
+  } catch (err) {
+    console.error("Error in renderTokenizedCode:", err);
+    displayRawSelection(code); // Fallback to raw text
+    throw err;
   }
 }
 
@@ -154,15 +172,19 @@ function renderTokenizedCode(code, identifiers) {
  * @param {object} idData - The metadata for this identifier.
  */
 function handleTokenClick(span, idData) {
-  // Clear previous active highlight
-  const activeTokens = selectionElement.querySelectorAll(".token-identifier.active");
-  activeTokens.forEach(token => token.classList.remove("active"));
+  try {
+    // Clear previous active highlight
+    const activeTokens = selectionElement.querySelectorAll(".token-identifier.active");
+    activeTokens.forEach(token => token.classList.remove("active"));
 
-  // Highlight the current token
-  span.classList.add("active");
+    // Highlight the current token
+    span.classList.add("active");
 
-  // Display metadata
-  displayTokenMetadata(idData);
+    // Display metadata
+    displayTokenMetadata(idData);
+  } catch (err) {
+    console.error("Error in handleTokenClick:", err);
+  }
 }
 
 /**
@@ -170,23 +192,32 @@ function handleTokenClick(span, idData) {
  * @param {object} idData - Metadata for the identifier.
  */
 function displayTokenMetadata(idData) {
-  metaType.textContent = idData.type;
-  metaName.textContent = idData.name;
-  
-  const line = idData.loc.start.line;
-  const column = idData.loc.start.column;
-  metaPosition.textContent = `Line ${line}, Column ${column}`;
+  try {
+    metaType.textContent = idData.type || "unknown";
+    metaName.textContent = idData.name || "unknown";
+    
+    if (idData.loc && idData.loc.start) {
+      const line = idData.loc.start.line;
+      const column = idData.loc.start.column;
+      metaPosition.textContent = `Line ${line}, Column ${column}`;
+    } else {
+      metaPosition.textContent = "unknown";
+    }
 
-  // Populate scope metadata
-  if (idData.metadata) {
-    metaInferredType.textContent = idData.metadata.inferredType || "unknown";
-    metaBinding.textContent = idData.metadata.binding;
-    metaKind.textContent = idData.metadata.kind;
-    metaScopeClass.textContent = idData.metadata.scopeClass;
-    metaScopeDepth.textContent = idData.metadata.scopeDepth;
+    // Populate scope metadata
+    if (idData.metadata) {
+      metaInferredType.textContent = idData.metadata.inferredType || "unknown";
+      metaBinding.textContent = idData.metadata.binding || "unknown";
+      metaKind.textContent = idData.metadata.kind || "unknown";
+      metaScopeClass.textContent = idData.metadata.scopeClass || "unknown";
+      metaScopeDepth.textContent = idData.metadata.scopeDepth !== undefined ? idData.metadata.scopeDepth : "unknown";
+    }
+
+    metadataSection.classList.remove("hidden");
+  } catch (err) {
+    console.error("Error in displayTokenMetadata:", err);
+    clearMetadata();
   }
-
-  metadataSection.classList.remove("hidden");
 }
 
 /**
@@ -209,25 +240,31 @@ function clearMetadata() {
  * @param {object} payload - The AST analysis result.
  */
 function displayAnalysis(payload) {
-  clearAnalysis();
+  try {
+    clearAnalysis();
 
-  const header = document.createElement("h2");
-  header.textContent = "Identifiers Summary";
-  analysisSection.appendChild(header);
+    if (!payload.identifiers || payload.identifiers.length === 0) return;
 
-  const list = document.createElement("ul");
-  list.id = "identifier-list";
+    const header = document.createElement("h2");
+    header.textContent = "Identifiers Summary";
+    analysisSection.appendChild(header);
 
-  // Unique names for summary
-  const uniqueNames = [...new Set(payload.identifiers.map(id => id.name))];
+    const list = document.createElement("ul");
+    list.id = "identifier-list";
 
-  uniqueNames.forEach(name => {
-    const item = document.createElement("li");
-    item.textContent = name;
-    list.appendChild(item);
-  });
+    // Unique names for summary
+    const uniqueNames = [...new Set(payload.identifiers.map(id => id.name))];
 
-  analysisSection.appendChild(list);
+    uniqueNames.forEach(name => {
+      const item = document.createElement("li");
+      item.textContent = name;
+      list.appendChild(item);
+    });
+
+    analysisSection.appendChild(list);
+  } catch (err) {
+    console.error("Error in displayAnalysis:", err);
+  }
 }
 
 /**
