@@ -11,6 +11,7 @@ const metadataSection = document.getElementById("metadata-section");
 const metaType = document.getElementById("meta-type");
 const metaName = document.getElementById("meta-name");
 const metaPosition = document.getElementById("meta-position");
+const metaInferredType = document.getElementById("meta-inferred-type");
 const metaBinding = document.getElementById("meta-binding");
 const metaKind = document.getElementById("meta-kind");
 const metaScopeClass = document.getElementById("meta-scope-class");
@@ -178,6 +179,7 @@ function displayTokenMetadata(idData) {
 
   // Populate scope metadata
   if (idData.metadata) {
+    metaInferredType.textContent = idData.metadata.inferredType || "unknown";
     metaBinding.textContent = idData.metadata.binding;
     metaKind.textContent = idData.metadata.kind;
     metaScopeClass.textContent = idData.metadata.scopeClass;
@@ -194,6 +196,7 @@ function clearMetadata() {
   metaType.textContent = "";
   metaName.textContent = "";
   metaPosition.textContent = "";
+  metaInferredType.textContent = "";
   metaBinding.textContent = "";
   metaKind.textContent = "";
   metaScopeClass.textContent = "";

@@ -39,6 +39,26 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 /**
+ * Infers the basic type of an expression node.
+ * @param {object} path - Babel path.
+ * @returns {string} - Inferred type name.
+ */
+function inferType(path) {
+  if (!path || !path.node) return "unknown";
+
+  if (path.isStringLiteral()) return "string";
+  if (path.isNumericLiteral()) return "number";
+  if (path.isBooleanLiteral()) return "boolean";
+  if (path.isNullLiteral()) return "null";
+  if (path.isArrayExpression()) return "array";
+  if (path.isObjectExpression()) return "object";
+  if (path.isFunctionExpression() || path.isArrowFunctionExpression() || path.isFunctionDeclaration()) return "function";
+  if (path.isNewExpression()) return "instance";
+  
+  return "unknown";
+}
+
+/**
  * Parses the code and extracts basic metadata.
  * @param {string} code 
  */
@@ -85,6 +105,20 @@ function analyzeCode(code) {
           scopeClass = "parameter";
         }
 
+        // --- Type Inference ---
+        let inferredType = "unknown";
+        if (binding) {
+          if (binding.path.isVariableDeclarator()) {
+            inferredType = inferType(binding.path.get("init"));
+          } else if (binding.path.isFunctionDeclaration()) {
+            inferredType = "function";
+          } else if (binding.path.isClassDeclaration()) {
+            inferredType = "class";
+          } else if (binding.kind === "param") {
+            inferredType = "unknown (parameter)";
+          }
+        }
+
         identifiers.push({
           name: path.node.name,
           type: "Identifier",
@@ -95,7 +129,8 @@ function analyzeCode(code) {
             binding: isDeclaration ? "Declaration" : (isReference ? "Reference" : "Other"),
             kind: binding ? binding.kind : "unknown",
             scopeClass: scopeClass,
-            scopeDepth: depth
+            scopeDepth: depth,
+            inferredType: inferredType
           }
         });
       }
