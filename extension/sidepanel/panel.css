@@ -31,6 +31,9 @@ header {
   color: var(--header-text);
   padding: 1rem;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 header h1 {
@@ -38,10 +41,39 @@ header h1 {
   font-size: 1.25rem;
 }
 
+#clear-btn {
+  background-color: #e74c3c;
+  color: white;
+  border: none;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  transition: background-color 0.2s;
+}
+
+#clear-btn:hover {
+  background-color: #c0392b;
+}
+
 main {
   flex: 1;
   padding: 1rem;
   overflow-y: auto;
+}
+
+#error-container {
+  background-color: #fce4e4;
+  color: #c0392b;
+  border: 1px solid #f5c6cb;
+  padding: 0.75rem;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+}
+
+.hidden {
+  display: none !important;
 }
 
 section {
