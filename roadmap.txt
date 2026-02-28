@@ -1,0 +1,288 @@
+# Development Phases — Context-Aware Code Inspector Extension
+
+Progressively increase complexity. Each phase must produce a working, testable build.
+
+---
+
+# Phase 1 — Minimal Selection Capture (Foundation)
+
+### Objective
+
+Capture selected text on freecodecamp.org and display it in a sidebar.
+
+### Implement
+
+* Manifest V3 setup
+* Content script injection
+* Selection detection (`mouseup`)
+* Sidebar injection (Shadow DOM container)
+* Render raw selected text
+
+### No parsing yet.
+
+### Deliverable
+
+* Select text → Sidebar opens → Shows selected string
+* Works only on:
+
+  * `https://www.freecodecamp.org/*`
+
+### Concepts Validated
+
+* Content script lifecycle
+* Shadow DOM isolation
+* UI injection without layout breakage
+
+---
+
+# Phase 2 — Context Menu + Structured Messaging
+
+### Objective
+
+Move from auto-trigger to explicit user action and formal message flow.
+
+### Implement
+
+* `chrome.contextMenus` entry:
+
+  * "Inspect Code Selection"
+* Background service worker
+* Structured message passing
+* Clean event routing architecture
+
+### Architecture Introduced
+
+Content Script → Background → Sidebar
+
+Use strict message types:
+
+* `REQUEST_SELECTION`
+* `RENDER_SIDEBAR`
+
+### Deliverable
+
+* User selects code
+* Right-click → Inspect
+* Sidebar opens via message flow
+
+### Concepts Validated
+
+* MV3 service worker behavior
+* Message contracts
+* Permission scoping
+
+---
+
+# Phase 3 — AST Parsing Engine (Core Intelligence)
+
+### Objective
+
+Replace raw text display with AST-backed analysis.
+
+### Implement
+
+* Bundle:
+
+  * @babel/parser
+* Parse selected code
+* Return AST JSON
+* Detect:
+
+  * Identifier nodes
+  * Function declarations
+  * Variable declarations
+  * Arrow functions
+  * Member expressions
+
+No UI interaction yet. Just structured output.
+
+### Deliverable
+
+Sidebar displays:
+
+* List of detected identifiers
+* Node types
+* Declaration type
+
+### Concepts Validated
+
+* AST traversal
+* Babel parser config
+* Parsing error handling
+
+---
+
+# Phase 4 — Clickable Token Inspection
+
+### Objective
+
+Make AST interactive.
+
+### Implement
+
+* Tokenize selection
+* Render tokens as clickable spans
+* Map token → AST node
+* On click:
+
+  * Display metadata panel
+
+### Metadata Required
+
+* Node type
+* Declaration vs reference
+* Binding type
+* Scope depth
+* Location (line/column)
+
+### Deliverable
+
+Click a variable → See structured metadata.
+
+### Concepts Validated
+
+* AST node mapping
+* Source location indexing
+* UI state management
+
+---
+
+# Phase 5 — Basic Static Type Inference
+
+### Objective
+
+Add minimal semantic understanding.
+
+### Implement inference rules:
+
+* Literal → primitive type
+* ArrayExpression → array
+* ObjectExpression → object
+* FunctionExpression → function
+* NewExpression → instance
+* Identifier reference → resolve initializer
+
+No complex control flow analysis.
+
+### Deliverable
+
+Metadata panel includes:
+
+* Inferred data type
+* Origin declaration node
+
+### Concepts Validated
+
+* AST scope tracking
+* Declaration resolution
+* Simple static analysis
+
+---
+
+# Phase 6 — Scope & Reference Graph
+
+### Objective
+
+Show deeper structure inside selection.
+
+### Implement
+
+* Scope tree extraction
+* Track bindings
+* Track references per binding
+* Count usages
+* Detect shadowing
+
+### Sidebar Enhancements
+
+* Scope tree visualization
+* Reference list per identifier
+
+### Deliverable
+
+Click identifier → See:
+
+* Where declared
+* How many references
+* Nested scope level
+
+---
+
+# Phase 7 — Performance Hardening
+
+### Objective
+
+Ensure production-level reliability.
+
+### Optimize
+
+* Debounce selection
+* Parse only on demand
+* Cache last parsed selection hash
+* Abort on large selections
+* Graceful parse error fallback
+
+### Constraints
+
+* Parse under 100ms for function-sized input
+* No memory leaks in sidebar
+
+---
+
+# Phase 8 — UI Refinement
+
+### Improve
+
+* Collapsible metadata sections
+* Dark/light mode detection
+* Persistent sidebar toggle
+* Keyboard shortcut trigger
+
+Add:
+
+* Resize capability
+* Clear state button
+
+---
+
+# Phase 9 — Extensibility Layer
+
+Prepare architecture for:
+
+* TypeScript parsing plugin
+* JSX inspection
+* React hook detection
+* Import/export graphing
+* Call graph visualization
+
+Refactor:
+
+* Separate analysis engine from UI
+* Extract AST utilities into independent module
+
+---
+
+# Recommended Execution Strategy
+
+Build in this order:
+
+1 → 2 → 3
+Stop and validate.
+Then 4 → 5
+Then 6+ only if core is stable.
+
+Do NOT start with type inference.
+
+---
+
+# Suggested Milestone Validation After Each Phase
+
+Ask:
+
+* Does this introduce new architectural responsibility?
+* Is message flow still clean?
+* Is state isolated?
+* Is parsing deterministic?
+* Can this scale to TypeScript later?
+
+---

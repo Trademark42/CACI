@@ -1,0 +1,316 @@
+Use the following structured prompt for Manus.
+
+---
+
+# Project Specification: Context-Aware Code Inspector Chrome Extension
+
+## 1. Objective
+
+Build a Manifest V3 Chrome extension that allows a user to:
+
+1. Select code text inside the browser (specifically on freecodecamp.org).
+2. Trigger a sidebar or popup.
+3. Analyze the selected code.
+4. Allow the user to click on individual tokens (variables, functions, properties, etc.).
+5. Display structured metadata about the clicked token:
+
+   * Token type (identifier, keyword, function, property, literal, etc.)
+   * Inferred data type (if possible)
+   * Scope classification (local/global/parameter)
+   * Whether it is:
+
+     * Function declaration
+     * Arrow function
+     * Method
+     * Property
+     * Variable
+     * Constant
+   * Line/column position inside selection
+   * References within selection
+
+Target environment:
+
+* freecodecamp.org coding challenges
+* JavaScript primarily
+
+---
+
+## 2. Architectural Overview
+
+### Core Principle
+
+Do NOT attempt regex-based parsing.
+Use proper AST parsing.
+
+---
+
+## 3. Technical Requirements
+
+### Platform
+
+* Chrome Extension
+* Manifest V3
+* Service worker background
+
+### Languages
+
+* JavaScript (ES2022+)
+* HTML
+* CSS
+
+### Required Library
+
+Use:
+
+Babel parser (specifically @babel/parser)
+
+Reason:
+
+* Mature AST support
+* JavaScript + JSX support
+* Reliable node type classification
+
+Bundle locally. No CDN usage.
+
+---
+
+## 4. Functional Breakdown
+
+### 4.1 Text Selection Detection
+
+Content script must:
+
+* Detect user text selection via:
+
+  * `document.addEventListener("mouseup", ...)`
+  * Or `selectionchange`
+* Capture selected string using:
+
+  * `window.getSelection().toString()`
+* Ignore empty or whitespace selections.
+
+---
+
+### 4.2 Trigger Mechanism
+
+Two possible UX modes:
+
+Option A (Preferred):
+
+* Floating button appears near selection.
+* Clicking button opens sidebar.
+
+Option B:
+
+* Right-click context menu → “Inspect Code Selection”
+
+Use `chrome.contextMenus` if implementing Option B.
+
+---
+
+### 4.3 Sidebar UI (Preferred over popup)
+
+Why sidebar:
+
+* Larger space for AST breakdown
+* Better for token inspection
+* Persistent until closed
+
+Sidebar must:
+
+* Be injected as a shadow DOM container (avoid CSS conflicts).
+* Be detachable.
+* Not interfere with page layout.
+
+---
+
+## 5. Parsing & Analysis Engine
+
+### 5.1 AST Generation
+
+Workflow:
+
+1. Receive selected code.
+
+2. Send to background.
+
+3. Parse using Babel parser:
+
+   * sourceType: "module"
+   * plugins: ["jsx"]
+
+4. Return AST JSON.
+
+---
+
+### 5.2 Token Mapping Strategy
+
+You must:
+
+* Extract tokens from parser.
+* Create clickable spans in the sidebar.
+* Map each token to its AST node.
+* When clicked:
+
+  * Display metadata panel.
+
+---
+
+## 6. Metadata to Display
+
+For each selected identifier:
+
+### Required Properties
+
+* Node type (AST node type)
+* Identifier name
+* Binding type:
+
+  * var / let / const / function / class
+* Scope depth
+* Is reference or declaration?
+* If function:
+
+  * Parameter list
+  * Return type (inferred if possible)
+* If variable:
+
+  * Initializer type
+* If member expression:
+
+  * Object
+  * Property
+  * Computed or not
+
+---
+
+## 7. Type Inference (Basic)
+
+Implement minimal static inference:
+
+Examples:
+
+* const x = 5 → number
+* const x = "hi" → string
+* const x = [] → array
+* const x = {} → object
+* Arrow functions → function
+* new Something() → instance
+
+Do not attempt full TypeScript engine.
+
+---
+
+## 8. Messaging Architecture
+
+Content Script:
+
+* Sends selected text to background.
+
+Background:
+
+* Parses AST.
+* Returns structured analysis.
+
+Sidebar:
+
+* Renders analysis.
+* Handles token click events.
+
+Use strict message structure:
+
+```js
+{
+  type: "PARSE_SELECTION",
+  payload: { code: string }
+}
+```
+
+---
+
+## 9. Permissions
+
+Minimal required:
+
+```json
+{
+  "permissions": [
+    "scripting",
+    "activeTab",
+    "storage",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "https://www.freecodecamp.org/*"
+  ]
+}
+```
+
+Avoid `<all_urls>`.
+
+---
+
+## 10. Performance Constraints
+
+* Parsing must occur only on demand.
+* No continuous DOM scanning.
+* Sidebar injection must occur once.
+* Debounce selection detection.
+* AST processing under 100ms for typical function-sized selections.
+
+---
+
+## 11. Security Requirements
+
+* No eval.
+* No remote script injection.
+* Sanitize HTML before rendering.
+* Use textContent for display.
+
+---
+
+## 12. File Structure
+
+```
+/extension
+  manifest.json
+  background.js
+  content.js
+  parser/
+    babel-parser-bundled.js
+  sidebar/
+    sidebar.html
+    sidebar.js
+    sidebar.css
+  utils/
+    ast-utils.js
+    type-inference.js
+```
+
+---
+
+## 13. Deliverables Expected
+
+* Fully working Manifest V3 extension.
+* Sidebar UI.
+* AST parsing engine.
+* Token click inspection.
+* Clean modular architecture.
+* Inline documentation.
+* Installation instructions.
+* No placeholder code.
+* No console debugging logs left behind.
+
+---
+
+## 14. Future Extensibility (Design For)
+
+Architecture must allow later addition of:
+
+* TypeScript support
+* React-specific JSX inspection
+* Call graph visualization
+* Scope visualization tree
+* Export/import tracking
+
+---

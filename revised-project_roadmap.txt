@@ -1,0 +1,466 @@
+Below is the revised, consolidated specification and phased roadmap incorporating all requested corrections and clarifications.
+
+---
+
+# Project Specification: Context-Aware Code Inspector (Chrome Extension, MV3)
+
+---
+
+## 1. Objective
+
+Build a Manifest V3 Chrome extension that:
+
+1. Allows the user to select JavaScript code on freecodecamp.org or any current web site.
+2. Opens a native Chrome Side Panel.
+3. Parses the selected code into an AST.
+4. Displays structured, interactive metadata about tokens within the selection.
+5. Supports progressive enhancement from raw parsing → scope analysis → basic type inference.
+
+Primary use case: inspecting JavaScript functions while solving coding challenges on freecodecamp.org.
+
+---
+
+## 2. UI Architecture — Explicit Decision
+
+### Use the Chrome Side Panel API (Required)
+
+Use:
+
+* `chrome.sidePanel`
+
+Do NOT inject a DOM overlay into the page.
+
+Rationale:
+
+* Native MV3 feature
+* No layout interference
+* Cleaner lifecycle management
+* Persistent across navigations when appropriate
+
+The side panel is the only sidebar mechanism permitted in this project.
+
+---
+
+## 3. Technical Stack
+
+### Platform
+
+* Chrome Extension
+* Manifest V3
+* Background service worker
+
+### Languages
+
+* JavaScript (ES2022+)
+* HTML
+* CSS
+
+### Required Libraries
+
+* `@babel/parser`
+* `@babel/traverse`
+
+`@babel/traverse` is mandatory for scope-aware binding analysis.
+
+---
+
+## 4. Babel Bundling Requirements (Explicit)
+
+You must:
+
+* Use **esbuild** to bundle `@babel/parser` and `@babel/traverse`
+* Produce a single file:
+
+```
+/parser/babel-bundled.js
+```
+
+Include:
+
+* A build script (`build.js` or package.json script)
+* The build command in README
+* No CDN usage
+* No dynamic imports from remote sources
+
+Bundling must occur before extension packaging.
+
+---
+
+## 5. Messaging Contract (Fully Defined)
+
+All messages must follow:
+
+```js
+{
+  type: "MESSAGE_TYPE",
+  payload: { ... }
+}
+```
+
+### Required Message Types
+
+* `REQUEST_SELECTION`
+* `OPEN_SIDEPANEL`
+* `PARSE_SELECTION`
+* `PARSE_SUCCESS`
+* `PARSE_ERROR`
+* `CLEAR_STATE`
+
+No additional ad-hoc message types allowed.
+
+---
+
+## 6. Functional Requirements
+
+### 6.1 Selection Capture
+
+Content script must:
+
+* Detect selection via:
+
+  * `mouseup`
+  * OR explicit context menu click
+* Use:
+
+  * `window.getSelection().toString()`
+
+Must support:
+
+* Standard page text
+* CodeMirror selections (FreeCodeCamp editor)
+
+Note:
+FreeCodeCamp uses CodeMirror. Selection retrieval must be tested against both:
+
+* DOM-based selection
+* CodeMirror-based selection behavior
+
+If CodeMirror selection fails:
+
+* Fall back to DOM selection
+* Document limitation clearly
+
+---
+
+### 6.2 Selection Size Limit
+
+Reject selections larger than:
+
+10,000 characters
+
+If exceeded:
+
+* Do NOT parse
+* Send `PARSE_ERROR`
+* Display message in side panel:
+  "Selection exceeds 10,000 character limit."
+
+---
+
+### 6.3 AST Parsing
+
+Configuration:
+
+```js
+{
+  sourceType: "module",
+  plugins: ["jsx"]
+}
+```
+
+Parsing must:
+
+* Catch all thrown errors
+* Never crash service worker
+* Return structured error on failure
+
+---
+
+## 7. Metadata Requirements
+
+For each identifier or relevant node:
+
+Display:
+
+* AST node type
+* Identifier name
+* Declaration vs reference
+* Binding type:
+
+  * var
+  * let
+  * const
+  * function
+  * class
+* Scope classification:
+
+  * global
+  * function
+  * block
+  * parameter
+* Scope depth (integer)
+* Line/column position
+
+### Function Nodes
+
+Return type inference rule (explicit):
+
+* If body contains a `ReturnStatement`
+
+  * And returned node is `Literal`
+    → label type based on literal
+* Else:
+  → label return type as `"unknown"`
+
+No advanced flow analysis.
+
+---
+
+## 8. Scope Analysis (Explicit Tooling)
+
+Scope classification must use:
+
+* `@babel/traverse`
+* Scope tracking via path.scope API
+
+Heuristic-based scope guessing is NOT allowed.
+
+---
+
+## 9. Type Inference Rules (Basic Only)
+
+Allowed inference:
+
+* Literal → primitive
+* ArrayExpression → array
+* ObjectExpression → object
+* FunctionExpression / ArrowFunction → function
+* NewExpression → instance
+* Identifier → resolve initializer within same selection
+
+If resolution fails:
+
+* Display `"unknown"`
+
+---
+
+## 10. DOM Safety Rules (Strict)
+
+The side panel must:
+
+* Never use `innerHTML`
+* Never use template string HTML injection
+* Always use:
+
+  * `document.createElement`
+  * `textContent`
+
+Token spans must be created programmatically.
+
+All metadata must be inserted using `textContent`.
+
+No HTML sanitizers required if innerHTML is never used.
+
+---
+
+## 11. Error States (Required)
+
+Side panel must explicitly handle:
+
+### 1. Invalid JavaScript
+
+Show:
+"Selection is not valid JavaScript."
+
+### 2. Parser Exception
+
+Show:
+"Parser error: <message>"
+
+### 3. Oversized Selection
+
+Show:
+"Selection exceeds 10,000 character limit."
+
+### 4. Empty Selection
+
+Show:
+"No code selected."
+
+In all error cases:
+
+* Clear previous state
+* No console-only failures
+* No silent fail
+
+---
+
+## 12. File Structure (Phase-Aware)
+
+Initial structure:
+
+```
+/extension
+  manifest.json
+  background.js
+  content.js
+  sidepanel/
+    panel.html
+    panel.js
+    panel.css
+  parser/
+    babel-bundled.js
+  utils/
+    ast-utils.js
+```
+
+Note:
+
+`type-inference.js` must NOT be implemented until Phase 5.
+If included early, it must be an empty stub with exported function throwing:
+
+```
+throw new Error("Type inference not implemented yet.");
+```
+
+No TODO comments allowed.
+
+---
+
+## 13. Performance Constraints
+
+* Parse only on explicit request
+* No background polling
+* No mutation observers
+* AST parse under 100ms for ≤ 2,000 character selection
+* Reject >10,000 characters
+
+---
+
+## 14. Deliverables
+
+* Fully working MV3 extension
+* Native Chrome side panel
+* AST parsing
+* Scope analysis via Babel traverse
+* Clickable token inspection
+* Explicit error handling
+* esbuild bundling setup
+* No placeholder functions
+* If feature incomplete → throw descriptive error
+
+---
+
+# Development Phases (Revised)
+
+---
+
+## Phase 1 — Side Panel Foundation
+
+Deliver:
+
+* Manifest V3
+* Side panel registered
+* Context menu:
+  "Inspect Code Selection"
+* Panel opens with:
+
+  * Raw selected text
+
+No parsing.
+
+Validate:
+
+* Side panel lifecycle
+* Message flow stable
+
+---
+
+## Phase 2 — Structured Messaging + Error Handling
+
+Implement:
+
+* Full message contract
+* Size limit enforcement
+* Empty selection handling
+* Clear state logic
+
+Side panel must show explicit error states.
+
+---
+
+## Phase 3 — AST Parsing
+
+Implement:
+
+* esbuild bundling
+* Babel parser integration
+* Safe error handling
+* Display:
+
+  * List of identifiers
+  * Node types
+
+No token interactivity yet.
+
+---
+
+## Phase 4 — Interactive Token Mapping
+
+Implement:
+
+* Token span rendering
+* AST node mapping
+* Click → metadata panel
+
+Validate:
+
+* Location mapping accuracy
+* No unsafe DOM usage
+
+---
+
+## Phase 5 — Scope Analysis
+
+Integrate:
+
+* `@babel/traverse`
+* Proper binding detection
+* Scope depth calculation
+* Declaration vs reference accuracy
+
+---
+
+## Phase 6 — Basic Type Inference
+
+Implement limited inference rules defined above.
+
+If inference not possible:
+
+* Explicit `"unknown"`
+
+---
+
+## Phase 7 — Stability & Performance Hardening
+
+Add:
+
+* Hash-based selection cache
+* Defensive error boundaries
+* Strict cleanup logic
+
+---
+
+## Phase 8 — UI Refinement
+
+Add:
+
+* Collapsible sections
+* Clear state button
+* Keyboard shortcut
+* Persistent panel behavior tuning
+
+---
+
+This revised specification removes ambiguity, prevents tool hallucination, enforces deterministic behavior, and aligns implementation phases with architectural requirements.
+
