@@ -11,6 +11,10 @@ const metadataSection = document.getElementById("metadata-section");
 const metaType = document.getElementById("meta-type");
 const metaName = document.getElementById("meta-name");
 const metaPosition = document.getElementById("meta-position");
+const metaBinding = document.getElementById("meta-binding");
+const metaKind = document.getElementById("meta-kind");
+const metaScopeClass = document.getElementById("meta-scope-class");
+const metaScopeDepth = document.getElementById("meta-scope-depth");
 
 let currentCode = "";
 let currentIdentifiers = [];
@@ -172,6 +176,14 @@ function displayTokenMetadata(idData) {
   const column = idData.loc.start.column;
   metaPosition.textContent = `Line ${line}, Column ${column}`;
 
+  // Populate scope metadata
+  if (idData.metadata) {
+    metaBinding.textContent = idData.metadata.binding;
+    metaKind.textContent = idData.metadata.kind;
+    metaScopeClass.textContent = idData.metadata.scopeClass;
+    metaScopeDepth.textContent = idData.metadata.scopeDepth;
+  }
+
   metadataSection.classList.remove("hidden");
 }
 
@@ -182,6 +194,10 @@ function clearMetadata() {
   metaType.textContent = "";
   metaName.textContent = "";
   metaPosition.textContent = "";
+  metaBinding.textContent = "";
+  metaKind.textContent = "";
+  metaScopeClass.textContent = "";
+  metaScopeDepth.textContent = "";
   metadataSection.classList.add("hidden");
 }
 

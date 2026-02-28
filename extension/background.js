@@ -55,12 +55,48 @@ function analyzeCode(code) {
     // Since BabelTraverse is bundled, it's globally available
     BabelTraverse.default(ast, {
       Identifier(path) {
+        // Determine if it's a declaration (binding) or a reference
+        const isDeclaration = path.isBindingIdentifier();
+        const isReference = path.isReferencedIdentifier();
+
+        // Get binding info
+        const binding = path.scope.getBinding(path.node.name);
+        
+        // Calculate scope depth
+        let depth = 0;
+        let currentScope = path.scope;
+        while (currentScope.parent) {
+          depth++;
+          currentScope = currentScope.parent;
+        }
+
+        // Determine scope classification
+        let scopeClass = "global";
+        if (path.scope.path.isFunction()) {
+          scopeClass = "function";
+        } else if (path.scope.path.isBlockStatement() || path.scope.path.isFor()) {
+          scopeClass = "block";
+        } else if (path.scope.path.isCatchClause()) {
+          scopeClass = "catch";
+        }
+
+        // Check if it's a parameter
+        if (binding && binding.kind === "param") {
+          scopeClass = "parameter";
+        }
+
         identifiers.push({
           name: path.node.name,
           type: "Identifier",
           loc: path.node.loc,
           start: path.node.start,
-          end: path.node.end
+          end: path.node.end,
+          metadata: {
+            binding: isDeclaration ? "Declaration" : (isReference ? "Reference" : "Other"),
+            kind: binding ? binding.kind : "unknown",
+            scopeClass: scopeClass,
+            scopeDepth: depth
+          }
         });
       }
     });
