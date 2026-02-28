@@ -1,4 +1,5 @@
 // background.js
+importScripts("parser/babel-bundled.js");
 
 const MENU_ID = "inspect-code-selection";
 const MAX_SELECTION_LENGTH = 10000;
@@ -26,12 +27,57 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
         } else if (selection.length > MAX_SELECTION_LENGTH) {
           sendMessageToPanel("PARSE_ERROR", { message: "Selection exceeds 10,000 character limit." });
         } else {
+          // Send raw selection first to indicate start
           sendMessageToPanel("PARSE_SELECTION", { code: selection });
+          
+          // Perform AST analysis
+          analyzeCode(selection);
         }
       }, 500);
     });
   }
 });
+
+/**
+ * Parses the code and extracts basic metadata.
+ * @param {string} code 
+ */
+function analyzeCode(code) {
+  try {
+    const ast = BabelParser.parse(code, {
+      sourceType: "module",
+      plugins: ["jsx"]
+    });
+
+    const identifiers = [];
+    
+    // Use BabelTraverse to find identifiers
+    // Since BabelTraverse is bundled, it's globally available
+    BabelTraverse.default(ast, {
+      Identifier(path) {
+        identifiers.push({
+          name: path.node.name,
+          type: "Identifier",
+          loc: path.node.loc
+        });
+      }
+    });
+
+    sendMessageToPanel("PARSE_SUCCESS", {
+      identifiers: identifiers,
+      // Minimal AST summary for display
+      summary: {
+        nodeCount: identifiers.length
+      }
+    });
+
+  } catch (err) {
+    console.error("Babel Parsing Error:", err);
+    sendMessageToPanel("PARSE_ERROR", { 
+      message: `Parser error: ${err.message}` 
+    });
+  }
+}
 
 /**
  * Utility to send a message to the side panel.

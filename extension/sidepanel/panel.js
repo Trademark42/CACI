@@ -4,6 +4,7 @@ const selectionElement = document.getElementById("raw-selection");
 const statusMessage = document.getElementById("status-message");
 const errorContainer = document.getElementById("error-container");
 const clearBtn = document.getElementById("clear-btn");
+const analysisSection = document.getElementById("analysis-section");
 
 /**
  * Handle incoming messages from the extension background script.
@@ -14,6 +15,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   switch (type) {
     case "PARSE_SELECTION":
       handleParseSelection(payload.code);
+      break;
+    case "PARSE_SUCCESS":
+      handleParseSuccess(payload);
       break;
     case "PARSE_ERROR":
       handleParseError(payload.message);
@@ -32,8 +36,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
  */
 function handleParseSelection(code) {
   clearErrors();
+  clearAnalysis();
   displayRawSelection(code);
   statusMessage.textContent = "Selection captured.";
+}
+
+/**
+ * Handle the PARSE_SUCCESS message.
+ * @param {object} payload - The AST analysis result.
+ */
+function handleParseSuccess(payload) {
+  statusMessage.textContent = `Analysis complete. Found ${payload.summary.nodeCount} identifiers.`;
+  displayAnalysis(payload);
 }
 
 /**
@@ -43,6 +57,7 @@ function handleParseSelection(code) {
 function handleParseError(message) {
   showError(message);
   selectionElement.textContent = "";
+  clearAnalysis();
   statusMessage.textContent = "Error occurred.";
 }
 
@@ -51,6 +66,7 @@ function handleParseError(message) {
  */
 function clearState() {
   clearErrors();
+  clearAnalysis();
   selectionElement.textContent = "";
   statusMessage.textContent = "Select code and right-click to inspect.";
 }
@@ -64,23 +80,36 @@ function displayRawSelection(code) {
 }
 
 /**
- * Show error message in the error container.
- * @param {string} message - The error message.
+ * Display the analysis results in the side panel.
+ * @param {object} payload - The AST analysis result.
  */
-function showError(message) {
-  errorContainer.textContent = message;
-  errorContainer.classList.remove("hidden");
+function displayAnalysis(payload) {
+  clearAnalysis();
+
+  const header = document.createElement("h2");
+  header.textContent = "Identifiers Found";
+  analysisSection.appendChild(header);
+
+  const list = document.createElement("ul");
+  list.id = "identifier-list";
+
+  // Use a Set to only show unique names for now
+  const uniqueNames = [...new Set(payload.identifiers.map(id => id.name))];
+
+  uniqueNames.forEach(name => {
+    const item = document.createElement("li");
+    item.textContent = name;
+    list.appendChild(item);
+  });
+
+  analysisSection.appendChild(list);
 }
 
 /**
- * Clear all error messages and hide the container.
+ * Clear analysis display.
  */
-function clearErrors() {
-  errorContainer.textContent = "";
-  errorContainer.classList.add("hidden");
+function clearAnalysis() {
+  while (analysisSection.firstChild) {
+    analysisSection.removeChild(analysisSection.firstChild);
+  }
 }
-
-// Event listener for the "Clear" button
-clearBtn.addEventListener("click", () => {
-  clearState();
-});

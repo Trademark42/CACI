@@ -104,6 +104,24 @@ h2 {
   word-break: break-all;
 }
 
+#identifier-list {
+  list-style-type: none;
+  padding: 0;
+  margin: 0;
+}
+
+#identifier-list li {
+  padding: 0.5rem;
+  border-bottom: 1px solid #eee;
+  font-family: monospace;
+  font-size: 0.9rem;
+  color: #2980b9;
+}
+
+#identifier-list li:last-child {
+  border-bottom: none;
+}
+
 footer {
   padding: 0.5rem 1rem;
   background-color: #eee;
