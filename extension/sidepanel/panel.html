@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Code Inspector</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <div id="container">
+    <header>
+      <h1>Code Inspector</h1>
+    </header>
+    <main>
+      <section id="selection-section">
+        <h2>Selection</h2>
+        <pre id="raw-selection"></pre>
+      </section>
+      <section id="analysis-section">
+        <!-- Future AST analysis metadata will go here -->
+      </section>
+    </main>
+    <footer id="status-footer">
+      <p id="status-message">Select code and right-click to inspect.</p>
+    </footer>
+  </div>
+  <script src="panel.js"></script>
+</body>
+</html>

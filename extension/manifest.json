@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Context-Aware Code Inspector",
+  "version": "0.1.0",
+  "description": "Analyzes JavaScript code selections and displays AST metadata in a side panel.",
+  "permissions": [
+    "sidePanel",
+    "contextMenus",
+    "activeTab",
+    "scripting"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel/panel.html"
+  },
+  "action": {
+    "default_title": "Open Side Panel"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ]
+    }
+  ],
+  "host_permissions": [
+    "https://www.freecodecamp.org/*"
+  ]
+}
