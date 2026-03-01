@@ -17,6 +17,15 @@ chrome.runtime.onInstalled.addListener(() => {
       contexts: ["selection"]
     });
   });
+
+  // make sure clicks on the toolbar action also open the panel; not strictly
+  // required but gives another way to surface it for users and makes testing
+  // easier.
+  if (chrome.sidePanel && chrome.sidePanel.setPanelBehavior) {
+    chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(err => {
+      console.warn("Unable to set panel behavior", err);
+    });
+  }
 });
 
 // Handle context menu clicks
@@ -25,7 +34,8 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     const selection = info.selectionText || "";
 
     // Open side panel for the current tab
-    chrome.sidePanel.open({ tabId: tab.id }).then(() => {
+    openSidePanel(tab.id)
+      .then(() => {
       // Small delay to ensure side panel is ready to receive messages
       setTimeout(() => {
         const trimmedSelection = selection.trim();
@@ -193,7 +203,7 @@ chrome.commands.onCommand.addListener((command) => {
   if (command === "open-inspector") {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       if (tabs[0]) {
-        chrome.sidePanel.open({ tabId: tabs[0].id }).catch(err => {
+        openSidePanel(tabs[0].id).catch(err => {
           console.error("Error opening side panel via command:", err);
         });
       }
@@ -209,5 +219,48 @@ chrome.commands.onCommand.addListener((command) => {
 function sendMessageToPanel(type, payload) {
   chrome.runtime.sendMessage({ type, payload }).catch(err => {
     console.log(`Error sending ${type} to side panel:`, err);
+  });
+}
+
+/**
+ * Open the extension side panel, with a few safety checks.
+ * Returns a promise that resolves when the call completes (or rejects with
+ * whatever error Chrome reports).
+ *
+ * The sidePanel API is relatively new and can be unavailable on older
+ * Chromium builds. it also requires a user gesture; if the call is rejected the
+ * returned promise will reject.  In those situations we fall back to opening
+ * the panel HTML in a popup window so the feature still works for testing.
+ */
+function openSidePanel(tabId) {
+  return new Promise((resolve, reject) => {
+    if (chrome.sidePanel && typeof chrome.sidePanel.open === "function") {
+      chrome.sidePanel.open({ tabId })
+        .then(resolve)
+        .catch(err => {
+          console.warn("sidePanel.open failed, falling back to popup:", err);
+          // open as a simple popup so the user still gets the UI
+          chrome.windows.create(
+            {
+              url: chrome.runtime.getURL("sidepanel/panel.html"),
+              type: "popup",
+              width: 400,
+              height: 700
+            },
+            () => resolve()
+          );
+        });
+    } else {
+      console.warn("chrome.sidePanel API not available, using popup fallback");
+      chrome.windows.create(
+        {
+          url: chrome.runtime.getURL("sidepanel/panel.html"),
+          type: "popup",
+          width: 400,
+          height: 700
+        },
+        () => resolve()
+      );
+    }
   });
 }
